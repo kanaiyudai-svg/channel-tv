@@ -58,7 +58,7 @@ svg.i{width:20px;height:20px;flex:none}
 .field .clear:hover{background:var(--surface-2)}
 
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px}
-#status{margin:0 0 16px;color:var(--text-2)}
+#status,#night{margin:0 0 16px;color:var(--text-2)}
 .grid{display:grid;gap:24px 16px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));list-style:none;margin:0;padding:0}
 .grid a{display:block;color:inherit;text-decoration:none;border-radius:12px}
 .grid a:hover .title{text-decoration:underline}
@@ -105,6 +105,7 @@ dialog .actions{display:flex;justify-content:flex-end;gap:8px}
       </div>
     </div>
     <div class="chips" id="chips" role="group" aria-label="チャンネルで絞り込む"></div>
+    <p id="night" hidden>22時から翌朝6時までは、勉強用のチャンネルだけを表示しています</p>
     <p id="status" role="status">動画の一覧を読み込んでいます</p>
     <ul class="grid" id="grid"></ul>
     <div class="more"><button class="btn" id="more" type="button" hidden>さらに表示</button></div>
@@ -135,10 +136,16 @@ dialog .actions{display:flex;justify-content:flex-end;gap:8px}
 const PAGE = 24;
 const HISTORY_KEY = 'channel-tv-history-v1';
 const HISTORY_MAX = 300;
+const NIGHT_START = 22, NIGHT_END = 6;
 const $ = id => document.getElementById(id);
 const CHECK = '<svg class="i check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
 let data, names, study, selected = '', query = '', mode = 'list', shown = PAGE;
 let listScroll = 0, cameFromList = false, player = null, history = loadHistory();
+
+/* 夜間は、勉強用のチャンネルだけを出す。時刻はこの端末の時計で見る */
+function hourNow() { return new Date().getHours(); }
+function isNight() { const h = hourNow(); return h >= NIGHT_START || h < NIGHT_END; }
+function allowed(channel) { return !isNight() || study.has(channel); }
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -192,7 +199,8 @@ function hashFor(video) {
 }
 
 function renderChips() {
-  $('chips').replaceChildren(...[{ id: '', name: 'すべて' }, ...data.channels].map(c => {
+  if (selected && !allowed(selected)) selected = '';
+  $('chips').replaceChildren(...[{ id: '', name: 'すべて' }, ...data.channels.filter(c => allowed(c.id))].map(c => {
     const b = el('button', 'btn');
     b.type = 'button';
     b.innerHTML = CHECK;
@@ -211,7 +219,8 @@ function renderChips() {
 function renderGrid() {
   const inHistory = mode === 'history';
   const source = inHistory ? history : data.videos;
-  const videos = source.filter(v => (!selected || v.channel === selected) && matches(v));
+  const videos = source.filter(v => allowed(v.channel) && (!selected || v.channel === selected) && matches(v));
+  $('night').hidden = !isNight();
   $('grid').replaceChildren(...videos.slice(0, shown).map(v => {
     const a = el('a');
     a.href = hashFor(v);
@@ -291,7 +300,8 @@ function play(video) {
 function currentVideo() {
   const id = new URLSearchParams(location.hash.slice(1)).get('v');
   if (!id) return null;
-  return data.videos.find(v => v.id === id) || history.find(h => h.id === id) || null;
+  const video = data.videos.find(v => v.id === id) || history.find(h => h.id === id) || null;
+  return video && allowed(video.channel) ? video : null;
 }
 
 function route() {
@@ -308,6 +318,8 @@ function route() {
     scrollTo(0, 0);
     document.title = video.title;
   } else {
+    /* 夜間に勉強用以外の動画のアドレスが開かれたら、動画の指定を外して一覧に戻す */
+    if (location.hash.includes('v=')) history_replace('');
     stop();
     renderGrid();
     scrollTo(0, listScroll);
@@ -334,6 +346,17 @@ $('wipe').onclick = () => $('confirm').showModal();
 $('confirm-cancel').onclick = () => $('confirm').close();
 $('confirm-ok').onclick = () => { history = []; saveHistory(); $('confirm').close(); renderGrid(); $('mode-history').focus(); };
 
+/* 夜間に入った、または明けたときに、表示を切り替える。再生中の動画も止める */
+let wasNight = null;
+function watchNight() {
+  if (!data) return;
+  const now = isNight();
+  if (wasNight !== null && now !== wasNight) { shown = PAGE; renderChips(); route(); }
+  wasNight = now;
+}
+setInterval(watchNight, 15000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) watchNight(); });
+
 window.onYouTubeIframeAPIReady = () => {
   const video = data && currentVideo();
   if (video) play(video);
@@ -345,6 +368,7 @@ fetch('videos.json', { cache: 'no-cache' })
     data = json;
     names = Object.fromEntries(data.channels.map(c => [c.id, c.name]));
     study = new Set(data.channels.filter(c => c.study).map(c => c.id));
+    wasNight = isNight();
     renderChips();
     renderGrid();
     const d = new Date(data.updated);
