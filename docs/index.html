@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="robots" content="noindex">
+<title>チャンネル棚</title>
+<style>
+:root{
+  --bg:#ffffff; --surface:#f6f7f9; --surface-2:#eceef1;
+  --text:#1b1c1e; --text-2:#494b4f; --outline:#74767b;
+  --accent:#35618e; --accent-container:#e3edf9; --on-accent-container:#16324f;
+  --inverse:#1b1c1e; --on-inverse:#ffffff; --scrim:rgba(0,0,0,.32);
+  --focus-in:#000; --focus-out:#fff;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#16181c; --surface:#1e2126; --surface-2:#282c32;
+    --text:#eceef1; --text-2:#c0c3c8; --outline:#8a8d93;
+    --accent:#a8c7ea; --accent-container:#223549; --on-accent-container:#d3e3f8;
+    --inverse:#eceef1; --on-inverse:#16181c;
+    --focus-in:#fff; --focus-out:#000;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);line-height:1.7;
+  font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP","Yu Gothic UI",Meiryo,sans-serif}
+:focus-visible{outline:2px solid var(--focus-in);outline-offset:2px;box-shadow:0 0 0 5px var(--focus-out)}
+.wrap{max-width:1200px;margin:0 auto;padding:16px}
+@media (min-width:600px){.wrap{padding:24px}}
+h1{font-size:1.5rem;line-height:1.4;margin:0 0 16px}
+button{font:inherit;color:inherit;cursor:pointer}
+svg.i{width:20px;height:20px;flex:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 16px;
+  border:1px solid var(--outline);border-radius:8px;background:var(--bg)}
+.btn:hover{background:var(--surface-2)}
+.btn.fill{background:var(--inverse);color:var(--on-inverse);border-color:var(--inverse)}
+.btn.fill:hover{background:var(--inverse);opacity:.88}
+.btn[aria-pressed="true"]{background:var(--accent-container);color:var(--on-accent-container);border-color:var(--accent);font-weight:700}
+.btn svg.check{display:none}
+.btn[aria-pressed="true"] svg.check{display:block}
+
+.tools{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;margin-bottom:16px}
+.seg{display:flex}
+.seg .btn{border-radius:0}
+.seg .btn:first-child{border-radius:8px 0 0 8px}
+.seg .btn:last-child{border-radius:0 8px 8px 0;margin-left:-1px}
+.seg .btn[aria-pressed="true"]{position:relative}
+.search{flex:1 1 280px;max-width:520px}
+.search label{display:block;font-size:.875rem;color:var(--text-2);margin-bottom:4px}
+.field{position:relative;display:flex;align-items:center}
+.field .lead{position:absolute;left:12px;pointer-events:none;color:var(--text-2)}
+.field input{width:100%;height:48px;padding:0 48px 0 44px;font:inherit;color:var(--text);background:var(--bg);
+  border:1px solid var(--outline);border-radius:8px}
+.field .clear{position:absolute;right:2px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;
+  border:0;background:transparent;border-radius:8px}
+.field .clear:hover{background:var(--surface-2)}
+
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px}
+#status{margin:0 0 16px;color:var(--text-2)}
+.grid{display:grid;gap:24px 16px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));list-style:none;margin:0;padding:0}
+.grid a{display:block;color:inherit;text-decoration:none;border-radius:12px}
+.grid a:hover .title{text-decoration:underline}
+.thumb{position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:var(--surface-2)}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.length{position:absolute;right:8px;bottom:8px;padding:0 8px;border-radius:4px;background:rgba(0,0,0,.78);color:#fff;
+  font-size:.875rem;font-variant-numeric:tabular-nums}
+.title{margin:8px 0 0;font-weight:700;line-height:1.4;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.sub{margin:4px 0 0;color:var(--text-2);font-size:.875rem}
+.more{display:flex;justify-content:center;margin-top:32px}
+.danger{display:flex;justify-content:center;margin-top:48px}
+footer{margin-top:48px;color:var(--text-2);font-size:.875rem}
+.player{max-width:960px;margin:16px auto 0}
+.screen{aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}
+.screen iframe{width:100%;height:100%;border:0;display:block}
+.ended{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:var(--surface);color:var(--text)}
+.player h2{font-size:1.25rem;line-height:1.4;margin:16px 0 0}
+dialog{width:min(560px,calc(100% - 32px));padding:24px;border:1px solid var(--outline);border-radius:28px;background:var(--bg);color:var(--text)}
+dialog::backdrop{background:var(--scrim)}
+dialog h2{font-size:1.25rem;line-height:1.4;margin:0 0 16px}
+dialog p{margin:0 0 24px}
+dialog .actions{display:flex;justify-content:flex-end;gap:8px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <section id="list">
+    <h1>チャンネル棚</h1>
+    <div class="tools">
+      <div class="seg" role="group" aria-label="表示">
+        <button class="btn" type="button" id="mode-list" aria-pressed="true"><svg class="i check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>新着</button>
+        <button class="btn" type="button" id="mode-history" aria-pressed="false"><svg class="i check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>履歴</button>
+      </div>
+      <div class="search">
+        <label for="q">動画を検索</label>
+        <div class="field">
+          <svg class="i lead" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input id="q" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <button class="clear" id="clear" type="button" aria-label="検索を消去" hidden>
+            <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="chips" id="chips" role="group" aria-label="チャンネルで絞り込む"></div>
+    <p id="status" role="status">動画の一覧を読み込んでいます</p>
+    <ul class="grid" id="grid"></ul>
+    <div class="more"><button class="btn" id="more" type="button" hidden>さらに表示</button></div>
+    <div class="danger"><button class="btn" id="wipe" type="button" hidden>履歴を消す</button></div>
+    <footer id="updated"></footer>
+  </section>
+  <section id="watch" hidden>
+    <button class="btn" id="back" type="button">
+      <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+      戻る
+    </button>
+    <div class="player">
+      <div class="screen" id="screen"></div>
+      <h2 id="watch-title"></h2>
+      <p class="sub" id="watch-sub"></p>
+    </div>
+  </section>
+  <dialog id="confirm" aria-labelledby="confirm-title">
+    <h2 id="confirm-title">視聴履歴をすべて消しますか？</h2>
+    <p>この端末に残っている履歴が消えます。元には戻せません。</p>
+    <div class="actions">
+      <button class="btn" id="confirm-cancel" type="button" autofocus>キャンセル</button>
+      <button class="btn fill" id="confirm-ok" type="button">履歴を消す</button>
+    </div>
+  </dialog>
+</main>
+<script>
+const PAGE = 24;
+const HISTORY_KEY = 'channel-tv-history-v1';
+const HISTORY_MAX = 300;
+const $ = id => document.getElementById(id);
+const CHECK = '<svg class="i check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+let data, names, study, selected = '', query = '', mode = 'list', shown = PAGE;
+let listScroll = 0, cameFromList = false, player = null, history = loadHistory();
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+/* 視聴履歴はこの端末のブラウザの中にだけ残る。どこにも送らない */
+function loadHistory() {
+  try { return JSON.parse(localStorage.getItem(HISTORY_KEY)) || []; } catch { return []; }
+}
+function saveHistory() {
+  try { localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); } catch {}
+}
+function remember(video) {
+  const { id, title, channel, length, time, exact } = video;
+  history = [{ id, title, channel, length, time, exact, at: Date.now() }, ...history.filter(h => h.id !== id)].slice(0, HISTORY_MAX);
+  saveHistory();
+}
+
+/* 全角半角、大文字小文字、カタカナとひらがなの違いを無視して探す */
+const norm = s => s.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
+function matches(video) {
+  const terms = norm(query).split(/\s+/).filter(Boolean);
+  if (!terms.length) return true;
+  const title = norm(video.title);
+  return terms.every(t => title.includes(t));
+}
+
+function when(v) {
+  const days = Math.floor((Date.now() / 1000 - v.time) / 86400);
+  if (v.exact) {
+    const d = new Date(v.time * 1000);
+    const year = d.getFullYear() === new Date().getFullYear() ? '' : d.getFullYear() + '年';
+    return `${year}${d.getMonth() + 1}月${d.getDate()}日`;
+  }
+  if (days < 7) return `約${Math.max(days, 1)}日前`;
+  if (days < 30) return `約${Math.floor(days / 7)}週間前`;
+  if (days < 365) return `約${Math.floor(days / 30)}か月前`;
+  return `約${Math.floor(days / 365)}年前`;
+}
+function viewedAt(ms) {
+  const d = new Date(ms);
+  return `視聴 ${d.getMonth() + 1}月${d.getDate()}日 ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+/* 勉強用のチャンネルは、アドレスに study=1 を付ける。視聴時間の制限の対象外と、外のアプリが見分けるための目印 */
+function hashFor(video) {
+  return '#v=' + video.id + (study.has(video.channel) ? '&study=1' : '');
+}
+
+function renderChips() {
+  $('chips').replaceChildren(...[{ id: '', name: 'すべて' }, ...data.channels].map(c => {
+    const b = el('button', 'btn');
+    b.type = 'button';
+    b.innerHTML = CHECK;
+    b.append(c.name);
+    b.setAttribute('aria-pressed', String(c.id === selected));
+    b.onclick = () => {
+      selected = c.id;
+      shown = PAGE;
+      for (const other of $('chips').children) other.setAttribute('aria-pressed', String(other === b));
+      renderGrid();
+    };
+    return b;
+  }));
+}
+
+function renderGrid() {
+  const inHistory = mode === 'history';
+  const source = inHistory ? history : data.videos;
+  const videos = source.filter(v => (!selected || v.channel === selected) && matches(v));
+  $('grid').replaceChildren(...videos.slice(0, shown).map(v => {
+    const a = el('a');
+    a.href = hashFor(v);
+    a.onclick = () => { listScroll = scrollY; cameFromList = true; };
+    const thumb = el('div', 'thumb');
+    const img = el('img');
+    img.src = `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`;
+    img.alt = '';
+    img.loading = 'lazy';
+    thumb.append(img);
+    if (v.length) thumb.append(el('span', 'length', v.length));
+    const meta = inHistory ? viewedAt(v.at) : when(v);
+    a.append(thumb, el('p', 'title', v.title), el('p', 'sub', `${names[v.channel] || ''}　${meta}`));
+    const li = el('li');
+    li.append(a);
+    return li;
+  }));
+  $('more').hidden = videos.length <= shown;
+  $('wipe').hidden = !(inHistory && history.length);
+  $('clear').hidden = !query;
+
+  const scope = selected ? names[selected] : 'すべてのチャンネル';
+  let message = '';
+  if (!videos.length) {
+    if (query) message = `「${query.trim()}」に合う動画がありません。言葉を変えるか、検索を消してください`;
+    else if (inHistory) message = 'まだ視聴履歴がありません。動画を開くと、ここに残ります';
+    else message = '動画がありません。更新の実行が必要です';
+  } else if (query) {
+    message = `「${query.trim()}」に合う動画 ${videos.length}件（${scope}）`;
+  } else if (inHistory) {
+    message = `視聴履歴 ${videos.length}件（${scope}）`;
+  }
+  $('status').textContent = message;
+  $('status').hidden = !message;
+}
+
+function setMode(next) {
+  mode = next;
+  shown = PAGE;
+  $('mode-list').setAttribute('aria-pressed', String(next === 'list'));
+  $('mode-history').setAttribute('aria-pressed', String(next === 'history'));
+  renderGrid();
+}
+
+function stop() {
+  if (player) { player.destroy(); player = null; }
+  $('screen').replaceChildren();
+}
+
+/* 再生が終わったらプレーヤーごと片づけ、関連動画の一覧を出さない */
+function ended(video) {
+  stop();
+  const box = el('div', 'ended');
+  const again = el('button', 'btn', 'もう一度見る');
+  again.type = 'button';
+  again.onclick = () => play(video);
+  box.append(el('p', '', '再生が終わりました'), again);
+  $('screen').replaceChildren(box);
+}
+
+function play(video) {
+  stop();
+  const frame = el('iframe');
+  frame.title = video.title;
+  /* 新しいタブと画面の移動を許さない。プレーヤー内のロゴから YouTube 本体へ出られないようにする */
+  frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');
+  frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+  frame.allowFullscreen = true;
+  frame.referrerPolicy = 'strict-origin-when-cross-origin';
+  frame.src = `https://www.youtube.com/embed/${video.id}?rel=0&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`;
+  $('screen').replaceChildren(frame);
+  if (window.YT && YT.Player) {
+    player = new YT.Player(frame, { events: { onStateChange: e => { if (e.data === 0) ended(video); } } });
+  }
+}
+
+function currentVideo() {
+  const id = new URLSearchParams(location.hash.slice(1)).get('v');
+  if (!id) return null;
+  return data.videos.find(v => v.id === id) || history.find(h => h.id === id) || null;
+}
+
+function route() {
+  const video = currentVideo();
+  $('list').hidden = !!video;
+  $('watch').hidden = !video;
+  if (video) {
+    /* アドレスの目印は、直接入力されても、サイトが正しい値に直す */
+    if (location.hash !== hashFor(video)) history_replace(hashFor(video));
+    $('watch-title').textContent = video.title;
+    $('watch-sub').textContent = `${names[video.channel] || ''}　${when(video)}`;
+    remember(video);
+    play(video);
+    scrollTo(0, 0);
+    document.title = video.title;
+  } else {
+    stop();
+    renderGrid();
+    scrollTo(0, listScroll);
+    document.title = 'チャンネル棚';
+  }
+}
+function history_replace(hash) {
+  window.history.replaceState(null, '', location.pathname + location.search + hash);
+}
+
+$('back').onclick = () => {
+  if (cameFromList) window.history.back();
+  else location.hash = '';
+};
+$('more').onclick = () => { shown += PAGE; renderGrid(); };
+$('mode-list').onclick = () => setMode('list');
+$('mode-history').onclick = () => setMode('history');
+
+$('q').addEventListener('input', e => { query = e.target.value; shown = PAGE; renderGrid(); });
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) e.target.blur(); });
+$('clear').onclick = () => { $('q').value = ''; query = ''; shown = PAGE; renderGrid(); $('q').focus(); };
+
+$('wipe').onclick = () => $('confirm').showModal();
+$('confirm-cancel').onclick = () => $('confirm').close();
+$('confirm-ok').onclick = () => { history = []; saveHistory(); $('confirm').close(); renderGrid(); $('mode-history').focus(); };
+
+window.onYouTubeIframeAPIReady = () => {
+  const video = data && currentVideo();
+  if (video) play(video);
+};
+
+fetch('videos.json', { cache: 'no-cache' })
+  .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then(json => {
+    data = json;
+    names = Object.fromEntries(data.channels.map(c => [c.id, c.name]));
+    study = new Set(data.channels.filter(c => c.study).map(c => c.id));
+    renderChips();
+    renderGrid();
+    const d = new Date(data.updated);
+    $('updated').textContent = `一覧の取得 ${d.getMonth() + 1}月${d.getDate()}日 ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+    addEventListener('hashchange', route);
+    route();
+    const api = document.createElement('script');
+    api.src = 'https://www.youtube.com/iframe_api';
+    document.head.append(api);
+  })
+  .catch(() => { $('status').textContent = '一覧を読み込めませんでした。ページを開き直してください'; });
+</script>
+</body>
+</html>
