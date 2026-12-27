@@ -362,9 +362,42 @@ window.onYouTubeIframeAPIReady = () => {
   if (video) play(video);
 };
 
+/* 授業の動画は暗号化して置いてある。鍵を一度受け取った端末だけが読める */
+const KEY_NAME = 'channel-tv-class-key';
+function takeKey() {
+  const given = new URLSearchParams(location.hash.slice(1)).get('key');
+  if (given) {
+    try { localStorage.setItem(KEY_NAME, given); } catch {}
+    history_replace('');
+  }
+}
+takeKey();
+addEventListener('hashchange', () => { if (location.hash.startsWith('#key=')) location.reload(); });
+
+async function classVideos() {
+  try {
+    const key = localStorage.getItem(KEY_NAME);
+    if (!key) return [];
+    const res = await fetch('class.json', { cache: 'no-cache' });
+    if (!res.ok) return [];
+    const box = await res.json();
+    const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+    const raw = bytes(key.replace(/-/g, '+').replace(/_/g, '/') + '=');
+    const aes = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes(box.iv) }, aes, bytes(box.data));
+    return JSON.parse(new TextDecoder().decode(plain));
+  } catch { return []; }
+}
+
 fetch('videos.json', { cache: 'no-cache' })
   .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
-  .then(json => {
+  .then(async json => {
+    const lessons = await classVideos();
+    if (lessons.length) {
+      json.channels.unshift({ id: 'class', name: '授業', study: true });
+      /* 新着の一覧が授業で埋まらないよう後ろに置く。授業だけは上の切り替えで見る */
+      json.videos.push(...lessons);
+    }
     data = json;
     names = Object.fromEntries(data.channels.map(c => [c.id, c.name]));
     study = new Set(data.channels.filter(c => c.study).map(c => c.id));
