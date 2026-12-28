@@ -112,6 +112,13 @@ def main():
         print(f"{name}: {len(videos)}本 (ページ {len(page)} / 更新情報 {len(feed)})")
         result += [{**v, "channel": cid} for v in videos.values()]
 
+    # add_video.py で1本ずつ足した動画は「追加した動画」にまとめる
+    picks_file = HERE / "picks.json"
+    picks = json.loads(picks_file.read_text(encoding="utf-8")) if picks_file.exists() else []
+    if picks:
+        channels = channels + [{"id": "pick", "name": "追加した動画"}]
+        result += [{**v, "channel": "pick"} for v in picks]
+
     result.sort(key=lambda v: v["time"], reverse=True)
     OUT.parent.mkdir(exist_ok=True)
     OUT.write_text(json.dumps({
